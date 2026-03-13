@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Delete, Get, Param } from '@nestjs/common';
 import { ImagesService } from './images.service';
 
 @Controller('images')
@@ -8,5 +8,10 @@ export class ImagesController {
   @Get()
   findAll() {
     return this.imagesService.findAll();
+  }
+
+  @Delete(':key')
+  delete(@Param('key') key: string) {
+    return this.imagesService.deleteByKey(key);
   }
 }

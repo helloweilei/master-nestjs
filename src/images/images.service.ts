@@ -1,13 +1,16 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import COS from 'cos-nodejs-sdk-v5';
-import path from 'path';
+import { UtilsService } from '../utils/utils.service';
 
 @Injectable()
 export class ImagesService {
   private cos: COS;
 
-  constructor(private configService: ConfigService) {
+  constructor(
+    private configService: ConfigService,
+    private utilsService: UtilsService,
+  ) {
     const cosSecretId = this.configService.get<string>('COS_SECRET_ID');
     const cosSecretKey = this.configService.get<string>('COS_SECRET_KEY');
 
@@ -48,10 +51,7 @@ export class ImagesService {
             resolve(
               (data.Contents || [])
                 .filter((item) => {
-                  const extname = path.extname(item.Key || '').toLowerCase();
-                  return ['.jpg', '.png', '.jpeg', '.gif', '.webp'].includes(
-                    extname,
-                  );
+                  return this.utilsService.isImage(item.Key);
                 })
                 .map((item) => {
                   const url = this.cos.getObjectUrl({
@@ -70,6 +70,31 @@ export class ImagesService {
                 }),
             );
           }
+        },
+      );
+    });
+  }
+
+  async deleteByKey(key: string) {
+    const bucket = this.configService.get<string>('COS_BUCKET');
+    const region = this.configService.get<string>('COS_REGION');
+    if (!bucket || !region) {
+      throw new InternalServerErrorException('COS 配置缺失 (Bucket 或 Region)');
+    }
+
+    return new Promise((resolve, reject) => {
+      this.cos.deleteObject(
+        { Bucket: bucket, Region: region, Key: key },
+        (err) => {
+          if (err) {
+            reject(
+              new InternalServerErrorException(
+                `删除 COS 图片<Key=${key}>列表失败`,
+              ),
+            );
+            return;
+          }
+          resolve(key);
         },
       );
     });
